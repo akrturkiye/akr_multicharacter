@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 
 name 'akr_multicharacter'
-author 'Bigrise Technologies'
+author 'akrturkiye'
 description 'Kartal Studio V | QBox karakter seçimi'
 version '1.1.0'
 
