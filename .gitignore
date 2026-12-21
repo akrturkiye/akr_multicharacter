@@ -1,0 +1,25 @@
+# Local server data and credentials
+.env
+.env.*
+*.cfg
+*.cfg.*
+*.db
+*.db-*
+*.sqlite*
+*.sql.gz
+*.key
+*.pem
+cache/
+logs/
+*.log
+.replxx_history
+
+# Editor and build output
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/
+*.bak
+*.tmp
+*.zip

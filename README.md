@@ -1,0 +1,121 @@
+# akr_multicharacter
+
+**Türkçe** · [English](README.en.md)
+
+Bigrise Technologies · FiveM / QBox · [akr_spawn](https://github.com/akrturkiye/akr_spawn)
+
+Kartal Studio V için Türkçe karakter seçim ekranı. Oyuncu karakterini oyun içinde önizleyip döndürebilir, yeni karakter oluşturabilir ve tam adını yazarak silebilir. Mevcut karakterler doğma konumunu haritadan seçer. Yeni karakterler daire seçimine ve görünüm düzenleyicisine geçer.
+
+> [!IMPORTANT]
+> Bu kılavuz `qbx_core` **1.24.1** dosya yapısını esas alır. Bu sürümde `useExternalCharacters` yerleşik istemci menüsünü kapatır. Eski sunucu işlemlerinin AKR denetimlerini atlamasını önlemek için **aşağıdaki iki sunucu korumasını da** uygulayın. QBox güncellemelerinden sonra tekrar kontrol edin.
+
+## Kurulum
+
+### 1. Bağımlılıklar ve dizinler
+
+OneSync'i etkinleştirin. [Manifestteki](fxmanifest.lua) kaynakları ve kendi bağımlılıklarını kurun. `spawnmanager`, `ox_lib`, `oxmysql`, `qbx_core`, `ox_inventory`, `qbx_idcard`, `qbx_properties` ve `illenium-appearance` iki AKR kaynağından önce çalışmalıdır.
+
+QBox, görünüm ve mülk tabloları (`players`, `playerskins`, `properties`) hazırsa ek SQL aktarımı gerekmez. NUI dosyaları doğrudan çalışır. Bu depoyu ve [akr_spawn](https://github.com/akrturkiye/akr_spawn) deposunu indirin. ZIP'ten çıkarırken `-main` ekini ve iç içe klasörleri kaldırın. Klasör adlarını aynen koruyun.
+
+```text
+resources/
+├── [AKR]/
+│   ├── akr_multicharacter/fxmanifest.lua
+│   └── akr_spawn/fxmanifest.lua
+└── [qbx]/
+    └── qbx_core/
+```
+
+### 2. QBox ayarları
+
+Sunucuyu durdurup aşağıdaki üç dosyanın yedeğini alın. Yollar `resources/[qbx]/qbx_core/` dizinine göredir. Grubunuz farklıysa kendi `qbx_core` dizininizi kullanın.
+
+**`config/client.lua`** içindeki mevcut `characters` tablosunda şu iki değeri ayarlayın. Tablonun diğer alanlarını koruyun.
+
+```lua
+useExternalCharacters = true,
+startingApartment = true,
+```
+
+### 3. Birinci koruma — `server/character.lua`
+
+**Dosyanın en başına**, mevcut `local config` satırından önce aşağıdaki `if` satırını ekleyin. Dosyanın başlangıcı şöyle görünmeli.
+
+```lua
+if require 'config.client'.characters.useExternalCharacters then return end
+
+local config = require 'config.server'
+```
+
+Böylece harici modda QBox'ın `getCharacters`, `getPreviewPedData`, `loadCharacter` ve `createCharacter` callback'leri ile eski `qbx_core:server:deleteCharacter` ağ olayı kaydedilmez.
+
+### 4. İkinci koruma — `server/player.lua`
+
+`DeleteCharacter` ve `ForceDeleteCharacter` fonksiyonları arasındaki **tek satırlık callback kaydını** bulun.
+
+```lua
+lib.callback.register('qbx_core:server:deleteCharacter', DeleteCharacter)
+```
+
+Bu satırı yerinde aşağıdaki blokla **değiştirin**. Eski satırın ayrıca kalmadığını kontrol edin.
+
+```lua
+if not require 'config.client'.characters.useExternalCharacters then
+    lib.callback.register('qbx_core:server:deleteCharacter', DeleteCharacter)
+end
+```
+
+Bu dosyada aynı isimle ayrı bir silme callback'i kaydedilir. Yalnızca bu kaydı koşula bağlayın. İki fonksiyonu, `Login` işlemini ve `exports('DeleteCharacter', ForceDeleteCharacter)` satırını koruyun. AKR silme işleminde bu sunucu export'unu kullanır.
+
+Farklı bir sürümde kod taşınmışsa kayıtları adlarıyla arayın. Eşdeğer koruma varsa tekrar eklemeyin. `server/character.lua` başka görevler de üstleniyorsa dosyanın tamamını durdurmadan önce bu görevleri inceleyin.
+
+### 5. Başlatma
+
+`server.cfg` içinde bağımlılıklardan sonra bu sırayı kullanın.
+
+```cfg
+ensure akr_spawn
+ensure akr_multicharacter
+```
+
+Zaten `ensure [AKR]` kullanıyorsanız ek satırlara gerek yoktur. Manifest `akr_spawn` bağımlılığını bildirir. Çakışan karakter ve doğma menülerini devre dışı bırakın. Bu akış `qbx_spawn` gerektirmez. `ensure [qbx]` gibi grup başlangıçlarını da kontrol edin. FiveM'in `spawnmanager` kaynağını açık tutun. Sunucuyu tamamen yeniden başlatın.
+
+## Özelleştirme
+
+| Dosya | Ayar |
+| --- | --- |
+| [config.lua](config.lua) | `brand`, `location` (QBox `characters.locations` sıra numarası), `cameraDistance`, `cameraFov` ve milisaniye cinsinden `modelTimeout` |
+| `qbx_core/config/server.lua` | `characters.defaultNumberOfCharacters` ve `characters.playersNumberOfCharacters`. Önce `license2`, sonra `license` kontrol edilir. Limit düşerse mevcut karakterler korunur. |
+| `qbx_core/config/client.lua` | `enableDeleteButton`, `profanityWords`, `limitNationalities` ve `dateMin`. Tarih biçimini `YYYY-MM-DD` olarak tutun. AKR üst sınırı sunucu tarihinden 18 yıl geriye giderek hesaplar. |
+| `qbx_core/data/nationalities.lua` | Uyruk listesi. Türkçe etiketler [web/countries.js](web/countries.js) içindedir. |
+| `qbx_core/config/shared.lua` | `starterItems` yalnızca yeni karaktere verilir. Envanter 15 saniyede hazır olmazsa veya ekleme başarısız olursa sunucu konsolunu kontrol edin. Sonraki girişte otomatik tekrar yapılmaz. |
+| `akr_spawn/config.lua` | Haritadaki sabit doğma noktaları ve sıraları |
+
+Ad ve soyad ayrı ayrı en az iki harf, en fazla beş kelime ve 50 UTF-8 baytı olabilir. Türkçe harfler, boşluk, tire ve kesme işareti desteklenir. Silme için sunucu lisansı, oturumu ve tam adın birebir eşleşmesini kontrol eder. `qbx_core:server:characterDeleted` olayı 15 saniye içinde gelmezse başarı gösterilmez. Yeniden denemeden önce kayıtları kontrol edin.
+
+## Doğrulama
+
+Sunucu veri dizininden Lua 5.4 ile çalıştırın.
+
+```sh
+lua "resources/[AKR]/akr_multicharacter/tests/check_core.lua"
+lua "resources/[AKR]/akr_multicharacter/tests/server.lua"
+lua "resources/[AKR]/akr_multicharacter/tests/client.lua"
+```
+
+- [check_core.lua](tests/check_core.lua) yukarıdaki ayarları, iki korumayı ve silme export'unu dosyalarda arar. Farklı bir dizin için ilk argüman olarak `qbx_core` yolunu verin. `REVIEW` çıkan satırları elle inceleyin. Bu metin kontrolü çalışan sunucudaki olayları denetlemez.
+- Diğer iki test örnekteki klasör yapısını, QBox ayarlarını ve her iki AKR kaynağını kullanır. [bridge.lua](tests/bridge.lua) FiveM çağrılarını taklit eder. Veritabanı bağlantısı gerekmez. Sunucu testi kilidin serbest kaldığını doğrulamak için kasıtlı bir veritabanı hatası üretir.
+
+### FiveM kontrol listesi
+
+1. Test hesabıyla bugün 18 yaşını dolduran ve yarın dolduracak iki doğum tarihi deneyin. Yalnızca ilk tarih kabul edilmeli.
+2. Yeni karakterle daire seçip görünümü kaydedin. Başlangıç eşyalarının sonraki girişte tekrarlanmadığını kontrol edin.
+3. Önizlemeyi döndürün. Haritadan geri dönün, başka karaktere geçin ve mülk listesini kontrol edin. Harita açıkken bağlantıyı kesip son konumun korunduğunu doğrulayın.
+4. Daire seçiminden sonra görünüm kaydetmeden çıkın. Aktif görünümü olmayan mülk sahibi karakterde doğma seçiminden sonra düzenleyici yeniden açılmalı.
+5. **Yalnızca silinebilir bir test karakterinde** önce yanlış, sonra doğru tam adı deneyin. Silme işlemi QBox'ın `characterDataTables` listesindeki ilişkili kayıtları da kalıcı olarak kaldırır.
+
+Geri almak için sunucuyu durdurun, iki AKR kaynağını başlangıçtan çıkarın, yedeklediğiniz QBox dosyalarını ve önceki karakter/doğma yapılandırmasını geri yükleyin. Ardından sunucuyu yeniden başlatın.
+
+## Lisans
+
+Kod ve belgeler [MIT](LICENSE) lisanslıdır. © 2026 Bigrise Technologies. Kartal Studio V logosu (`logo.png`) bu lisansın kapsamı dışındadır.

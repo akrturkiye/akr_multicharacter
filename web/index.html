@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://akr_multicharacter; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="style.css">
+  <script src="countries.js" defer></script>
+  <script src="app.js" defer></script>
+  <title>Karakter seçimi</title>
+</head>
+<body hidden>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M8 8h8a6 6 0 0 1 0 12h-4M9 3 4 8l5 5"/></symbol>
+  </svg>
+  <header><img src="../logo.png" alt=""><strong id="brand">Kartal Studio V</strong></header>
+  <main>
+    <section id="status" hidden>
+      <h1 id="statusTitle">Karakterler yükleniyor…</h1>
+      <button id="retry" class="primary" hidden>Tekrar dene</button>
+    </section>
+    <section id="choose" hidden>
+      <div class="heading"><h1>Karakterlerin</h1><span id="count"></span></div>
+      <div id="slots" aria-label="Karakterler"></div>
+      <button id="new" class="row"><svg><use href="#plus"/></svg>Yeni karakter oluştur</button>
+      <dl id="details">
+        <div><dt>Doğum tarihi</dt><dd id="birth"></dd></div>
+        <div><dt>Uyruk</dt><dd id="origin"></dd></div>
+        <div><dt>Nakit</dt><dd id="cash"></dd></div>
+        <div><dt>Banka</dt><dd id="bank"></dd></div>
+      </dl>
+      <div class="actions">
+        <button id="play" class="primary">Doğma yeri seç <svg><use href="#chevron"/></svg></button>
+        <button id="delete" class="icon" title="Karakteri sil" aria-label="Karakteri sil"><svg><use href="#trash"/></svg></button>
+      </div>
+    </section>
+    <form id="create" hidden autocomplete="off">
+      <h1>Yeni karakter</h1>
+      <div class="pair">
+        <label>Ad<input name="firstname" required maxlength="50" minlength="2" placeholder="Adın" spellcheck="false"></label>
+        <label>Soyad<input name="lastname" required maxlength="50" minlength="2" placeholder="Soyadın" spellcheck="false"></label>
+      </div>
+      <label>Doğum tarihi<input type="date" required name="birthdate" id="birthdate" aria-describedby="age"></label>
+      <small id="age">Karakterin en az 18 yaşında olmalı.</small>
+      <label id="country">Uyruk</label>
+      <fieldset><legend>Cinsiyet</legend>
+        <div class="pair">
+          <label><input type="radio" name="gender" value="0" required><span>Erkek</span></label>
+          <label><input type="radio" name="gender" value="1"><span>Kadın</span></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button class="back" type="button">Vazgeç</button>
+        <button class="primary" type="submit">Karakter oluştur</button>
+      </div>
+    </form>
+    <form id="remove" hidden autocomplete="off">
+      <h1>Karakteri sil</h1>
+      <p>Bu karakteri ve ona ait kayıtları kalıcı olarak sileceksin. Bu işlemi geri alamazsın.</p>
+      <p>Onaylamak için <strong id="target"></strong> yaz.</p>
+      <label>Ad ve soyad<input name="confirmation" required maxlength="101" spellcheck="false"></label>
+      <div class="actions">
+        <button class="back" type="button">Vazgeç</button>
+        <button class="danger" type="submit" disabled>Kalıcı olarak sil</button>
+      </div>
+    </form>
+    <div id="notice" role="alert"></div>
+  </main>
+  <div id="rotation" hidden>
+    <button class="icon" id="left" aria-label="Sola döndür"><svg><use href="#turn"/></svg></button>
+    <span>Karakteri döndür</span>
+    <button class="icon" id="right" aria-label="Sağa döndür"><svg><use href="#turn"/></svg></button>
+  </div>
+  <template id="slot">
+    <button class="row">
+      <svg><use href="#person"/></svg>
+      <span><strong></strong><small></small></span>
+      <svg class="arrow"><use href="#chevron"/></svg>
+    </button>
+  </template>
+</body>
+</html>
