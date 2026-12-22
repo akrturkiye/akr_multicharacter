@@ -4,7 +4,7 @@
 
 Bigrise Technologies · FiveM / QBox · [akr_spawn](https://github.com/akrturkiye/akr_spawn/blob/main/README.tr.md)
 
-Kartal Studio V için Türkçe karakter seçim ekranı. Oyuncu karakterini oyun içinde önizleyip döndürebilir, yeni karakter oluşturabilir ve tam adını yazarak silebilir. Mevcut karakterler doğma konumunu haritadan seçer. Yeni karakterler daire seçimine ve görünüm düzenleyicisine geçer.
+Kartal Studio V için Türkçe ve İngilizce karakter seçim ekranı. Oyuncu karakterini oyun içinde önizleyip döndürebilir, yeni karakter oluşturabilir ve tam adını yazarak silebilir. Mevcut karakterler doğma konumunu haritadan seçer. Yeni karakterler daire seçimine ve görünüm düzenleyicisine geçer.
 
 > [!IMPORTANT]
 > Bu kılavuz `qbx_core` **1.24.1** sürümünü esas alır. Kurulumun 3. ve 4. adımlarındaki **iki sunucu korumasını da** uygulayın. Her QBox güncellemesinden sonra tekrar kontrol edin.
@@ -89,6 +89,23 @@ ensure akr_multicharacter
 
 Zaten `ensure [AKR]` kullanıyorsanız ek satırlara gerek yoktur. Manifest `akr_spawn` bağımlılığını bildirir. Çakışan karakter ve doğma menülerini devre dışı bırakın. Bu akış `qbx_spawn` gerektirmez. `ensure [qbx]` gibi grup başlangıçlarını da kontrol edin. FiveM'in `spawnmanager` kaynağını açık tutun. Sunucuyu tamamen yeniden başlatın.
 
+## Arayüz dili
+
+`akr_multicharacter` ve `akr_spawn` aynı `akr_locale` ayarını kullanır. Ayar yoksa veya desteklenmeyen bir değer girilirse **iki ekran da varsayılan olarak İngilizce açılır**. Bu durumda `qb_locale` Türkçe olsa bile AKR İngilizce kalır.
+
+`server.cfg` dosyasına `ensure [AKR]` veya ayrı AKR başlatma satırlarından önce aşağıdaki satırlardan birini ekleyin. Ayarın oyunculara iletilmesi için `setr` kullanın.
+
+| Dil | `server.cfg` satırı |
+| --- | --- |
+| İngilizce (varsayılan) | `setr akr_locale "en"` |
+| Türkçe | `setr akr_locale "tr"` |
+
+Bu kaynağın metinlerini [locales/en.json](locales/en.json) veya [locales/tr.json](locales/tr.json) dosyasından düzenleyin. JSON anahtarlarını koruyun. Eksik çeviriler için İngilizce karşılıklar kullanılır. Yeni bir dil eklemek için her iki kaynakta da `en.json` dosyasını kopyalayın, dosya adı olarak iki harfli dil kodunu kullanın ve `akr_locale` değerini bu koda ayarlayın.
+
+Değişiklikten sonra sunucuyu yeniden başlatın. Daire seçimi ve görünüm düzenleme dahil diğer kaynaklar kendi dil ayarlarını kullanır.
+
+Uyruk listesi açıkken yeni karakter formunda hiçbir uyruk seçili gelmez. Liste her açılışta en üstten başlar ve arayüz diline göre sıralanır. Oyuncu çevrilmiş etiketi seçtiğinde QBox’ın özgün değeri kaydedilir. Meslek ve rütbe adları QBox’tan gelir.
+
 ## Özelleştirme
 
 | Dosya | Ayar |
@@ -96,7 +113,7 @@ Zaten `ensure [AKR]` kullanıyorsanız ek satırlara gerek yoktur. Manifest `akr
 | [config.lua](config.lua) | `brand`, `location` (QBox `characters.locations` sıra numarası), `cameraDistance`, `cameraFov` ve milisaniye cinsinden `modelTimeout` |
 | `qbx_core/config/server.lua` | `characters.defaultNumberOfCharacters` ve `characters.playersNumberOfCharacters`. Önce `license2`, sonra `license` kontrol edilir. Limit düşerse mevcut karakterler korunur. |
 | `qbx_core/config/client.lua` | `enableDeleteButton`, `profanityWords`, `limitNationalities` ve `dateMin`. Tarih biçimini `YYYY-MM-DD` olarak tutun. AKR üst sınırı sunucu tarihinden 18 yıl geriye giderek hesaplar. |
-| `qbx_core/data/nationalities.lua` | Uyruk listesi. Türkçe etiketler [web/countries.js](web/countries.js) içindedir. |
+| `qbx_core/data/nationalities.lua` | Uyruk listesi. Etiketler her dil dosyasının `ui.nationalities` bölümündedir. Anahtarlar QBox kayıtlarıyla eşleştiği için yalnızca değerleri değiştirin. |
 | `qbx_core/config/shared.lua` | `starterItems` yalnızca yeni karaktere verilir. Envanter 15 saniyede hazır olmazsa veya ekleme başarısız olursa sunucu konsolunu kontrol edin. Sonraki girişte otomatik tekrar yapılmaz. |
 | `akr_spawn/config.lua` | Haritadaki sabit doğma noktaları ve sıraları |
 
@@ -110,6 +127,8 @@ Sunucu veri dizininden Lua 5.4 ile çalıştırın.
 lua "resources/[AKR]/akr_multicharacter/tests/check_core.lua"
 lua "resources/[AKR]/akr_multicharacter/tests/server.lua"
 lua "resources/[AKR]/akr_multicharacter/tests/client.lua"
+lua "resources/[AKR]/akr_multicharacter/tests/server.lua" tr
+lua "resources/[AKR]/akr_multicharacter/tests/client.lua" tr
 ```
 
 - [check_core.lua](tests/check_core.lua) yukarıdaki ayarları, iki korumayı ve silme export'unu dosyalarda arar. Farklı bir dizin için ilk argüman olarak `qbx_core` yolunu verin. `REVIEW` çıkan satırları elle inceleyin. Bu metin kontrolü çalışan sunucudaki olayları denetlemez.
@@ -126,5 +145,7 @@ lua "resources/[AKR]/akr_multicharacter/tests/client.lua"
 Geri almak için sunucuyu durdurun, iki AKR kaynağını başlangıçtan çıkarın, yedeklediğiniz QBox dosyalarını ve önceki karakter/doğma yapılandırmasını geri yükleyin. Ardından sunucuyu yeniden başlatın.
 
 ## Lisans
+
+Paketle birlikte gelen Barlow Condensed yazı tipleri [SIL Open Font License 1.1](web/Barlow-OFL.txt) kapsamında dağıtılır.
 
 Kod ve belgeler [MIT](LICENSE) lisanslıdır. © 2026 Bigrise Technologies. Kartal Studio V logosu (`logo.png`) bu lisansın kapsamı dışındadır.

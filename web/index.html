@@ -1,85 +1,169 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://akr_multicharacter; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Chromium rejects underscores in CSP host names. Limit HTTPS to the NUI routes. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://*/ready https://*/preview https://*/rotate https://*/action; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="style.css">
-  <script src="countries.js" defer></script>
+  <script src="pickers.js" defer></script>
   <script src="app.js" defer></script>
-  <title>Karakter seçimi</title>
+  <title data-i18n="page"></title>
 </head>
 <body hidden>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></symbol>
-    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
-    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 15h1m5 0h1"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="male" viewBox="0 0 24 24"><circle cx="9" cy="15" r="6"/><path d="M13.3 10.7 21 3m-7 0h7v7"/></symbol>
+    <symbol id="female" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="6"/><path d="M12 15v7m-4-3h8"/></symbol>
+    <symbol id="go" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="identity" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8.5" cy="10" r="2"/><path d="M5 16a4 4 0 0 1 7 0m2-6h5m-5 4h3"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="add" viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M3 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m2-16v6m-3-3h6"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
-    <symbol id="turn" viewBox="0 0 24 24"><path d="M8 8h8a6 6 0 0 1 0 12h-4M9 3 4 8l5 5"/></symbol>
+    <symbol id="turn" viewBox="0 0 28 24"><path d="M9 16C-3 13 2 6 14 6s18 8 0 10m3-3-3 3 3 4"/></symbol>
+    <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
   </svg>
-  <header><img src="../logo.png" alt=""><strong id="brand">Kartal Studio V</strong></header>
-  <main>
+  <header>
+    <div class="brand">
+      <img src="../logo.png" alt="">
+      <div><strong id="brand"></strong><span id="brandSub"></span></div>
+    </div>
+    <div id="capacity" hidden><span data-i18n="capacity"></span> <strong id="count"></strong></div>
+  </header>
+  <main aria-labelledby="title">
+    <h1 id="title"></h1>
     <section id="status" hidden>
-      <h1 id="statusTitle">Karakterler yükleniyor…</h1>
-      <button id="retry" class="primary" hidden>Tekrar dene</button>
+      <p id="statusTitle" role="status"></p>
+      <button id="retry" class="primary" hidden data-i18n="retry"></button>
     </section>
     <section id="choose" hidden>
-      <div class="heading"><h1>Karakterlerin</h1><span id="count"></span></div>
-      <div id="slots" aria-label="Karakterler"></div>
-      <button id="new" class="row"><svg><use href="#plus"/></svg>Yeni karakter oluştur</button>
       <dl id="details">
-        <div><dt>Doğum tarihi</dt><dd id="birth"></dd></div>
-        <div><dt>Uyruk</dt><dd id="origin"></dd></div>
-        <div><dt>Nakit</dt><dd id="cash"></dd></div>
-        <div><dt>Banka</dt><dd id="bank"></dd></div>
+        <div><dt data-i18n="birth"></dt><dd id="birth"></dd></div>
+        <div><dt data-i18n="country"></dt><dd id="origin"></dd></div>
+        <div><dt data-i18n="cash"></dt><dd id="cash"></dd></div>
+        <div><dt data-i18n="bank"></dt><dd id="bank"></dd></div>
       </dl>
       <div class="actions">
-        <button id="play" class="primary">Doğma yeri seç <svg><use href="#chevron"/></svg></button>
-        <button id="delete" class="icon" title="Karakteri sil" aria-label="Karakteri sil"><svg><use href="#trash"/></svg></button>
+        <button id="play" class="primary"><span data-i18n="play"></span> <svg><use href="#go"/></svg></button>
+        <button id="delete" class="icon" title="" data-aria="remove"><svg><use href="#trash"/></svg></button>
       </div>
     </section>
-    <form id="create" hidden autocomplete="off">
-      <h1>Yeni karakter</h1>
+    <form id="create" novalidate hidden autocomplete="off">
       <div class="pair">
-        <label>Ad<input name="firstname" required maxlength="50" minlength="2" placeholder="Adın" spellcheck="false"></label>
-        <label>Soyad<input name="lastname" required maxlength="50" minlength="2" placeholder="Soyadın" spellcheck="false"></label>
+        <label><span data-i18n="first"></span>
+          <span class="textbox">
+            <svg aria-hidden="true"><use href="#person"/></svg>
+            <input name="firstname" required maxlength="50" minlength="2" data-placeholder="firstHint" spellcheck="false">
+          </span>
+        </label>
+        <label><span data-i18n="last"></span>
+          <span class="textbox">
+            <svg aria-hidden="true"><use href="#identity"/></svg>
+            <input name="lastname" required maxlength="50" minlength="2" data-placeholder="lastHint" spellcheck="false">
+          </span>
+        </label>
       </div>
-      <label>Doğum tarihi<input type="date" required name="birthdate" id="birthdate" aria-describedby="age"></label>
-      <small id="age">Karakterin en az 18 yaşında olmalı.</small>
-      <label id="country">Uyruk</label>
-      <fieldset><legend>Cinsiyet</legend>
-        <div class="pair">
-          <label><input type="radio" name="gender" value="0" required><span>Erkek</span></label>
-          <label><input type="radio" name="gender" value="1"><span>Kadın</span></label>
+      <div class="pair">
+        <div class="pickerField">
+          <label id="dateLabel" for="birthdate" data-i18n="birth"></label>
+          <input type="hidden" name="birthdate" id="birthValue">
+          <button type="button" class="pickerToggle" id="birthdate" aria-haspopup="dialog" aria-controls="calendar" aria-expanded="false" aria-labelledby="dateLabel dateText">
+            <svg><use href="#cal"/></svg><span id="dateText"></span><svg class="caret"><use href="#down"/></svg>
+          </button>
+        </div>
+        <div class="pickerField">
+          <label id="countryLabel" for="country" data-i18n="country"></label>
+          <button type="button" class="pickerToggle" id="country" aria-haspopup="dialog" aria-expanded="false" aria-controls="nationalities" aria-labelledby="countryLabel countryText">
+            <svg><use href="#globe"/></svg><span id="countryText"></span><svg class="caret"><use href="#down"/></svg>
+          </button>
+          <span id="freeCountry" class="textbox" hidden>
+            <svg aria-hidden="true"><use href="#globe"/></svg>
+            <input type="hidden" id="countryValue" name="nationality" maxlength="50" data-placeholder="countryHint">
+          </span>
+        </div>
+      </div>
+      <fieldset><legend data-i18n="gender"></legend>
+        <div class="gender">
+          <label><input type="radio" name="gender" value="0" required checked><span><svg><use href="#male"/></svg><span data-i18n="male"></span></span></label>
+          <label><input type="radio" name="gender" value="1"><span><svg><use href="#female"/></svg><span data-i18n="female"></span></span></label>
         </div>
       </fieldset>
       <div class="actions">
-        <button class="back" type="button">Vazgeç</button>
-        <button class="primary" type="submit">Karakter oluştur</button>
+        <button class="primary" type="submit"><span data-i18n="submit"></span> <svg><use href="#go"/></svg></button>
       </div>
     </form>
     <form id="remove" hidden autocomplete="off">
-      <h1>Karakteri sil</h1>
-      <p>Bu karakteri ve ona ait kayıtları kalıcı olarak sileceksin. Bu işlemi geri alamazsın.</p>
-      <p>Onaylamak için <strong id="target"></strong> yaz.</p>
-      <label>Ad ve soyad<input name="confirmation" required maxlength="101" spellcheck="false"></label>
+      <p data-i18n="warning"></p>
+      <p><span data-i18n="confirmBefore"></span> <strong id="target"></strong> <span data-i18n="confirmAfter"></span></p>
+      <label><span data-i18n="fullName"></span>
+        <span class="textbox">
+          <svg aria-hidden="true"><use href="#identity"/></svg>
+          <input name="confirmation" required maxlength="101" spellcheck="false" data-placeholder="nameHint" aria-describedby="target">
+          <svg class="match" aria-hidden="true"><use href="#check"/></svg>
+        </span>
+      </label>
       <div class="actions">
-        <button class="back" type="button">Vazgeç</button>
-        <button class="danger" type="submit" disabled>Kalıcı olarak sil</button>
+        <button class="back" type="button" data-i18n="back"></button>
+        <button class="danger" type="submit" disabled data-i18n="deleteAction"></button>
       </div>
     </form>
     <div id="notice" role="alert"></div>
   </main>
+  <section id="calendar" class="popup" role="dialog" data-aria="chooseBirth" hidden>
+    <div class="calendarNav">
+      <button id="prev" type="button"><svg><use href="#down"/></svg></button>
+      <button id="month" type="button" data-aria="chooseMonth"><span></span><svg><use href="#down"/></svg></button>
+      <button id="year" type="button" data-aria="chooseYear"><span></span><svg><use href="#down"/></svg></button>
+      <button id="next" type="button"><svg><use href="#down"/></svg></button>
+    </div>
+    <div id="weekdays" aria-hidden="true"></div>
+    <div id="dates" role="group"></div>
+    <footer><svg aria-hidden="true"><use href="#cal"/></svg><span id="dateLimit"></span><button id="clearDate" type="button" data-i18n="clear"></button></footer>
+  </section>
+  <section id="nationalities" class="popup" role="dialog" data-aria="chooseCountry" hidden>
+    <div class="textbox search"><svg aria-hidden="true"><use href="#search"/></svg>
+      <input id="countrySearch" role="combobox" data-aria="search" data-placeholder="search" aria-expanded="true" aria-controls="countries" aria-autocomplete="list" autocomplete="off" spellcheck="false" maxlength="50">
+      <button type="button" id="clearSearch" data-aria="clearSearch" hidden><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    </div>
+    <div id="countries" role="listbox" data-aria="countries"></div>
+    <p id="noCountry" role="status" hidden data-i18n="empty"></p>
+  </section>
   <div id="rotation" hidden>
-    <button class="icon" id="left" aria-label="Sola döndür"><svg><use href="#turn"/></svg></button>
-    <span>Karakteri döndür</span>
-    <button class="icon" id="right" aria-label="Sağa döndür"><svg><use href="#turn"/></svg></button>
+    <svg class="orbit" aria-hidden="true"><use href="#turn"/></svg>
+    <output for="angle" id="degrees">0°</output>
+    <div class="dial">
+      <svg viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true">
+        <g id="ticks">
+        <path d="M0 0v16M50 0v16M100 0v16M150 0v16M200 0v16"/>
+        <path d="M10 4v8M20 4v8M30 4v8M40 4v8M60 4v8M70 4v8M80 4v8M90 4v8M110 4v8M120 4v8M130 4v8M140 4v8M160 4v8M170 4v8M180 4v8M190 4v8"/>
+        </g>
+        <use href="#ticks" id="litTicks"/>
+      </svg>
+      <span id="needle" aria-hidden="true"></span>
+      <input type="range" id="angle" min="-180" max="180" step="1" value="0" data-aria="rotate">
+    </div>
+    <button id="reset" data-aria="reset" title=""><svg><use href="#resetIcon"/></svg></button>
+    <div id="modelStatus" role="status" hidden>
+      <span id="rotationLabel"></span>
+      <button id="retryModel" hidden data-i18n="retry"></button>
+    </div>
   </div>
+  <nav id="roster" data-aria="status" hidden>
+    <div id="slots"></div>
+    <button id="new" class="row">
+      <span class="badge"><svg><use href="#add"/></svg></span>
+      <span><strong data-i18n="create"></strong><small id="free"></small></span>
+    </button>
+  </nav>
   <template id="slot">
     <button class="row">
-      <svg><use href="#person"/></svg>
+      <span class="badge initials" aria-hidden="true"></span>
       <span><strong></strong><small></small></span>
-      <svg class="arrow"><use href="#chevron"/></svg>
     </button>
   </template>
 </body>

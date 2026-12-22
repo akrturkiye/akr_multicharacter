@@ -1,7 +1,7 @@
 return {
     brand = 'Kartal Studio V',
-    location = 1, -- qbx_core/config/client.lua > characters.locations
-    cameraDistance = 2.95,
+    location = 4, -- Recording studio in qbx_core/config/client.lua > characters.locations
+    cameraDistance = 3.65,
     cameraFov = 41.0,
     modelTimeout = 8000,
 }

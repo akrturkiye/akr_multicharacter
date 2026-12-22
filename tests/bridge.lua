@@ -1,3 +1,22 @@
+-- Standalone Lua has no FiveM filesystem or JSON decoder. Use small locale
+-- fixtures unless the test runner provides the real files and decoder.
+function GetCurrentResourceName() return 'akr_multicharacter' end
+if not LoadResourceFile then
+    function LoadResourceFile(resource, path)
+        if path ~= 'locales/en.json' and path ~= 'locales/tr.json' then return nil end
+        local tr = path == 'locales/tr.json'
+        if resource == 'akr_spawn' then
+            return {ui = {title = tr and 'Doğma yeri' or 'Spawn location'},
+                destinations = {last = tr and 'Son konum' or 'Last location', start = 'Starting point'}}
+        end
+        return {ui = {create = tr and 'Yeni karakter' or 'New character'}, log = {createPreview = 'Preview'}}
+    end
+    json = {decode = function(value)
+        if value == 'saved' then return {model = 'mp_f_freemode_01'} end
+        return value
+    end}
+end
+
 -- Load akr_spawn with a separate module cache, exports and NUI handlers.
 return function(script, overrides)
     local root = 'resources/[AKR]/akr_spawn/'

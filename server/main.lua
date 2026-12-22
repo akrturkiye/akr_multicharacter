@@ -4,6 +4,7 @@ local limits = require '@qbx_core.config.server'.characters
 local starterItems = require '@qbx_core.config.shared'.starterItems
 local identity = require 'server.identity'
 if not settings.useExternalCharacters then return end
+local log = require 'language'.log
 local login = require 'server.session'
 local spawn = exports.akr_spawn
 
@@ -79,13 +80,13 @@ local function giveItems(ctx, id)
                 if not connected(ctx) then return end
                 local success, reason = inventory:AddItem(ctx.src, item.name, item.amount, metadata)
                 if not success then
-                    print(('[akr_multicharacter] %s / %s verilemedi (%s)'):format(id, item.name, reason))
+                    print(('[akr_multicharacter] %s / %s / %s (%s)'):format(id, log.giveItem, item.name, reason))
                 end
             end
             return
         end
         if GetGameTimer() >= deadline then
-            print(('[akr_multicharacter] %s envanteri zamanında yüklenmedi'):format(id))
+            print(('[akr_multicharacter] %s / %s'):format(id, log.inventoryTimeout))
             return
         end
         Wait(100)
@@ -112,7 +113,7 @@ local function create(ctx, data)
     if not player then return failure('login') end
     local id = player.PlayerData.citizenid
     local ok, err = pcall(giveItems, ctx, id)
-    if not ok then print(('[akr_multicharacter] %s başlangıç eşyaları / %s'):format(id, err)) end
+    if not ok then print(('[akr_multicharacter] %s / %s / %s'):format(id, log.starterItems, err)) end
     return { ok = true, created = true }
 end
 

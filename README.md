@@ -4,7 +4,7 @@
 
 Bigrise Technologies · FiveM / QBox · [akr_spawn](https://github.com/akrturkiye/akr_spawn)
 
-A Turkish character selector for Kartal Studio V with live, rotatable previews, character creation and full-name deletion confirmation. Returning characters select a destination on the map. New characters choose an apartment and edit their appearance.
+An English and Turkish character selector for Kartal Studio V with live, rotatable previews, character creation and full-name deletion confirmation. Returning characters select a destination on the map. New characters choose an apartment and edit their appearance.
 
 > [!IMPORTANT]
 > This guide covers `qbx_core` **1.24.1**. Apply **both server guards** in installation steps 3 and 4. Check them again after every QBox update.
@@ -89,6 +89,23 @@ ensure akr_multicharacter
 
 If `ensure [AKR]` already starts both resources, use that single group entry. The manifest declares the dependency on `akr_spawn`. Disable competing character and spawn menus. This flow does not require `qbx_spawn`. Check group entries such as `ensure [qbx]` as well. Keep FiveM's `spawnmanager` enabled. Fully restart the server.
 
+## Interface language
+
+`akr_multicharacter` and `akr_spawn` share the `akr_locale` setting. **Both use English by default** if the setting is missing or unsupported, even when `qb_locale` is set to Turkish.
+
+Add one line to `server.cfg` before `ensure [AKR]` or the individual AKR startup entries. Use `setr` so clients receive the value.
+
+| Language | Line in `server.cfg` |
+| --- | --- |
+| English (default) | `setr akr_locale "en"` |
+| Turkish | `setr akr_locale "tr"` |
+
+Edit [locales/en.json](locales/en.json) or [locales/tr.json](locales/tr.json) in this resource to change its text. Keep the JSON keys intact. Missing translations fall back to English. To add another language, copy `en.json` in both resources, use a two-letter language code for the filenames and set `akr_locale` to that code.
+
+Restart the server after changing the setting. Other resources, including the apartment and appearance menus, keep their own language settings.
+
+When the nationality list is enabled, a new character starts with no nationality selected. The list always opens at the top and follows the interface language for sorting. Choosing a translated label saves the original QBox value. Job and grade names come from QBox.
+
 ## Configuration
 
 | File | Settings |
@@ -96,7 +113,7 @@ If `ensure [AKR]` already starts both resources, use that single group entry. Th
 | [config.lua](config.lua) | `brand`, `location` (index in QBox `characters.locations`), `cameraDistance`, `cameraFov` and `modelTimeout` in milliseconds |
 | `qbx_core/config/server.lua` | `characters.defaultNumberOfCharacters` and `characters.playersNumberOfCharacters`. Overrides are checked in `license2` then `license` order. Reducing the limit preserves existing characters. |
 | `qbx_core/config/client.lua` | `enableDeleteButton`, `profanityWords`, `limitNationalities` and `dateMin`. Keep dates in `YYYY-MM-DD` format. AKR calculates the upper limit by subtracting 18 years from the server date. |
-| `qbx_core/data/nationalities.lua` | Nationality list. Turkish display labels live in [web/countries.js](web/countries.js). |
+| `qbx_core/data/nationalities.lua` | Nationality list. Display labels are under `ui.nationalities` in each language file. Only edit the values, as the keys match QBox records. |
 | `qbx_core/config/shared.lua` | `starterItems` are awarded on creation only. Check the server console if the inventory takes longer than 15 seconds or an item fails to load. Later logins do not retry automatically. |
 | `akr_spawn/config.lua` | Fixed destinations and their order on the map |
 
@@ -110,6 +127,8 @@ Run these commands with Lua 5.4 from the server data directory.
 lua "resources/[AKR]/akr_multicharacter/tests/check_core.lua"
 lua "resources/[AKR]/akr_multicharacter/tests/server.lua"
 lua "resources/[AKR]/akr_multicharacter/tests/client.lua"
+lua "resources/[AKR]/akr_multicharacter/tests/server.lua" tr
+lua "resources/[AKR]/akr_multicharacter/tests/client.lua" tr
 ```
 
 - [check_core.lua](tests/check_core.lua) looks for the documented settings, both guards and the deletion export. Pass a custom `qbx_core` directory as the first argument if needed. Inspect any `REVIEW` lines manually. This text check cannot verify runtime event registrations.
@@ -126,5 +145,7 @@ lua "resources/[AKR]/akr_multicharacter/tests/client.lua"
 To roll back, stop the server, remove both AKR resources from startup, restore the backed-up QBox files and your previous character and spawn configuration, then restart.
 
 ## License
+
+The bundled Barlow Condensed fonts are distributed under the [SIL Open Font License 1.1](web/Barlow-OFL.txt).
 
 Code and documentation are licensed under [MIT](LICENSE). © 2026 Bigrise Technologies. The Kartal Studio V logo (`logo.png`) is excluded from this license.

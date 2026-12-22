@@ -1,5 +1,10 @@
 -- Run with Lua 5.4 from the server-data directory, without a live database.
 local root = 'resources/[AKR]/akr_multicharacter/'
+local configuredLocale = arg and arg[1]
+function GetConvar(name, fallback)
+    assert(name == 'akr_locale' and fallback == 'en')
+    return configuredLocale or fallback
+end
 package.path = root .. '?.lua;' .. package.path
 function vec4(x, y, z, w) return {x=x, y=y, z=z, w=w} end
 local spawnConfig = dofile('resources/[AKR]/akr_spawn/config.lua')
@@ -35,7 +40,7 @@ end
 reject('birthdate', {'1900-02-29', '2005-02-29', '2004-04-31', '2001-13-01', '2005-00-00', '2006-12-32', '2099-01-01', true})
 reject('firstname', {'', '  ', 'Ka--ya', 'A4', 'Ali<script>', 'A\255', {}, ('a'):rep(51)})
 reject('gender', {2, 0.2, '0', false})
-reject('nationality', {'invalid', true, {}})
+reject('nationality', {'', 'invalid', true, {}})
 assert(not validate(nil))
 
 local core, inventory = {}, {}
@@ -148,6 +153,7 @@ complete = true
 assert(call('delete', {id = 'OWN', confirmation = "İlker O'Connor"}).deleted and deletes == 2)
 owner.noSkin = 1
 local locations = call('locations', {id='OWN'}).markers
+assert(locations[1].label == ((configuredLocale or ''):lower() == 'tr' and 'Son konum' or 'Last location'))
 assert(locations[1].key == 'last' and locations[2].key == 'point:1' and locations[#locations].key == 'property:7')
 assert(not online and not state.inApartment)
 owner.lastProperty = 7
