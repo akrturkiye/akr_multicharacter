@@ -6,13 +6,13 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const fullName = person => [person.firstname, person.lastname].join(' ');
 const origin = value => Object.hasOwn(ui.nationalities, value) ? ui.nationalities[value] : value;
 const pickers = createPickers(origin);
-let state, selected, screen, pending = false, previewId = 0;
-
+let state, selected, activeSlot, screen, pending = false, previewId = 0;
 let locale, ui, money;
 
 function setLocale(data) {
     locale = data.locale;
     ui = data.ui;
+    pickers.localize(data.countries);
     money = new Intl.NumberFormat(locale, {maximumFractionDigits: 2});
     document.documentElement.lang = locale;
     const [brand, ...subtitle] = (data.brand || 'Kartal Studio V').trim().split(/\s+/);
@@ -60,9 +60,9 @@ function show(next, title = ui[next]) {
     $('roster').hidden = $('rotation').hidden;
     $('capacity').hidden = next === 'status';
     $('new').setAttribute('aria-pressed', next === 'create');
-    for (const [index, slot] of $('slots').querySelectorAll('.row').entries()) {
-        slot.setAttribute('aria-pressed', next === 'choose' && index === selected);
-    }
+    activeSlot?.setAttribute('aria-pressed', 'false');
+    activeSlot = next === 'choose' ? $('slots').children[selected] : null;
+    activeSlot?.setAttribute('aria-pressed', 'true');
     document.querySelector('main').scrollTop = 0;
 }
 
@@ -131,18 +131,18 @@ function openMenu(data) {
     displayAngle(data.angle || 0);
     $('delete').hidden = !state.canDelete;
     $('new').hidden = people.length >= state.limit;
-    $('slots').replaceChildren();
+    const slots = document.createDocumentFragment();
     people.forEach((person, index) => {
         const slot = $('slot').content.firstElementChild.cloneNode(true);
         slot.querySelector('.initials').textContent = [person.firstname, person.lastname]
             .map(value => (value || '').slice(0, 1)).join('').toLocaleUpperCase(locale);
         slot.querySelector('strong').textContent = fullName(person);
         slot.querySelector('small').textContent = [person.job, person.grade].filter(Boolean).join(' · ');
-        slot.onclick = () => {
-            if (screen !== 'choose' || selected !== index) select(index);
-        };
-        $('slots').append(slot);
+        slot.dataset.index = index;
+        slot.setAttribute('aria-pressed', 'false');
+        slots.append(slot);
     });
+    $('slots').replaceChildren(slots);
     if (people.length) select(Math.max(0, people.findIndex(item => item.id === state.selectedId)));
     else if (state.limit > 0) newCharacter();
     else status('full');
@@ -153,13 +153,15 @@ async function submit(action, data = {}) {
     if (pending) return;
     pickers.close();
     setBusy(true);
+    const menu = state;
     $('notice').textContent = '';
     try {
         const result = await post('action', {action, ...data});
-        if (result.ok) return;
+        if (menu !== state || result.ok) return;
         if (['missing','full','delete'].includes(result.error)) status(result.error);
         else $('notice').textContent = ui.errors[result.error] || ui.errors.server;
     } catch {
+        if (menu !== state) return;
         $('notice').textContent = ui.errors.server;
     }
     setBusy(false);
@@ -178,6 +180,7 @@ window.addEventListener('message', ({data}) => {
         $('rotation').classList.remove('turning');
         angleFrame = null;
         state = null;
+        activeSlot = null;
         screen = null;
         $('slots').replaceChildren();
         $('create').reset();
@@ -186,6 +189,10 @@ window.addEventListener('message', ({data}) => {
     else status(data.error);
 });
 
+$('slots').onclick = event => {
+    const row = event.target.closest('.row');
+    if (row && row !== activeSlot) select(Number(row.dataset.index));
+};
 $('new').onclick = () => {
     if (screen !== 'create') newCharacter();
     $('create').elements.firstname.focus();
@@ -249,13 +256,13 @@ $('create').onsubmit = e => {
     data.gender = Number(data.gender);
     submit('create', data);
 };
-document.querySelectorAll('form .back').forEach(button => button.onclick = () => select(selected));
+$('remove').querySelector('.back').onclick = () => select(selected);
 let angleFrame = null, dialFrame, dialValue = 0;
 
 function drawDial(value) {
     dialValue = value;
     const percent = 50 + value / 3.6;
-    $('needle').style.left = percent + '%';
+    $('needle').style.transform = 'translateX(' + (percent - 50) + '%)';
     $('litTicks').style.clipPath = 'inset(0 ' + (100 - Math.max(50, percent)) + '% 0 ' + Math.min(50, percent) + '%)';
     const degrees = Math.round(value) + '°';
     if ($('degrees').textContent !== degrees) $('degrees').textContent = degrees;
@@ -314,12 +321,12 @@ document.addEventListener('keydown', e => {
     if (!state || pending || screen === 'status') return;
     const n = state.characters.length;
     if (e.key === 'Escape' && screen !== 'choose' && n) return select(selected);
-    if (e.target.matches('input, select, textarea')) return;
+    if (e.target.matches('input')) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         if (screen === 'choose' || screen === 'create') rotate($('angle').valueAsNumber + (e.key === 'ArrowLeft' ? -15 : 15));
         return;
     }
-    if (screen !== 'choose') return;
+    if (screen !== 'choose' || n < 2) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         select((selected + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);

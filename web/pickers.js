@@ -51,12 +51,12 @@ function createPickers(countryName) {
         if (panel === calendar) {
             cursor = birth.value || max;
             view = 'days';
-            renderCalendar(true);
-        } else {
-            search.value = '';
-            filterCountries();
-            search.focus({preventScroll: true});
+            return renderCalendar(true);
         }
+        prepareCountries(countryValues);
+        search.value = '';
+        filterCountries();
+        search.focus({preventScroll: true});
         position();
     }
 
@@ -206,8 +206,29 @@ function createPickers(countryName) {
     const fold = text => text.toLocaleLowerCase(locale).normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
     let options = [], results = [], current = -1;
+    let countryValues, selectedOption;
 
-    function setCountry(value) {
+    function prepareCountries(values) {
+        if (options.length) return;
+        const collator = new Intl.Collator(locale);
+        options = values.map(value => {
+            const label = countryName(value);
+            return {value, label, key: fold(label + ' ' + value)};
+        }).sort((a, b) => collator.compare(a.label, b.label));
+        for (const [index, item] of options.entries()) {
+            const option = document.createElement('div');
+            option.id = 'nationality-' + index;
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', 'false');
+            option.textContent = item.label;
+            item.node = option;
+        }
+    }
+
+    function setCountry(value, node) {
+        selectedOption?.setAttribute('aria-selected', 'false');
+        selectedOption = node;
+        selectedOption?.setAttribute('aria-selected', 'true');
         country.value = value;
         el('countryText').textContent = countryName(value) || ui.chooseCountry;
         countryButton.classList.toggle('empty', !value);
@@ -225,7 +246,7 @@ function createPickers(countryName) {
 
     function chooseCountry(index) {
         if (!results[index]) return;
-        setCountry(results[index].value);
+        setCountry(results[index].value, results[index].node);
         el('notice').textContent = '';
         close(true);
     }
@@ -233,26 +254,20 @@ function createPickers(countryName) {
     function filterCountries() {
         const query = fold(search.value.trim());
         el('clearSearch').hidden = !search.value;
-        results = options.filter(item => item.key.includes(query));
-        const list = document.createDocumentFragment();
-        for (const [index, item] of results.entries()) {
-            const option = document.createElement('div');
-            option.id = 'nationality-' + index;
-            option.dataset.index = index;
-            option.setAttribute('role', 'option');
-            option.setAttribute('aria-selected', item.value === country.value);
-            option.textContent = item.label;
-            list.append(option);
+        highlight(-1);
+        const next = query ? options.filter(item => item.key.includes(query)) : options;
+        if (results !== next) {
+            results = next;
+            countries.replaceChildren(...results.map(item => item.node));
         }
-        countries.replaceChildren(list);
         el('noCountry').hidden = results.length !== 0;
         countries.scrollTop = 0;
-        highlight(query && results.length ? 0 : -1);
+        if (query && results.length) highlight(0);
     }
 
     countries.onclick = event => {
         const item = event.target.closest('[role=option]');
-        if (item) chooseCountry(Number(item.dataset.index));
+        if (item) chooseCountry(results.findIndex(result => result.node === item));
     };
     search.oninput = filterCountries;
     el('clearSearch').onclick = () => {
@@ -283,30 +298,33 @@ function createPickers(countryName) {
         event.stopImmediatePropagation();
     });
 
-    function setup(data) {
+    function localize(values) {
         monthNames = ui.months;
         el('weekdays').replaceChildren(...ui.weekdays.map(day => {
             const span = document.createElement('span');
             span.textContent = day;
             return span;
         }));
-        min = data.min;
-        max = data.max;
-        setDate('');
-        const [y, m, d] = toDate(max);
-        el('dateLimit').textContent = ui.latest + ' ' + d + ' ' + monthNames[m] + ' ' + y;
-        options = (Array.isArray(data.countries) ? data.countries : []).map(value => {
-            const label = countryName(value);
-            return {value, label, key: fold(label + ' ' + value)};
-        }).sort((a,b) => a.label.localeCompare(b.label, locale));
-        const limited = options.length > 0;
+        countryValues = Array.isArray(values) ? values : [];
+        options = [];
+        results = [];
+        countries.replaceChildren();
+        const limited = countryValues.length > 0;
         countryButton.hidden = !limited;
         el('freeCountry').hidden = limited;
         el('countryLabel').htmlFor = limited ? 'country' : 'countryValue';
         country.type = limited ? 'hidden' : 'text';
         country.required = !limited;
+    }
+
+    function setup(data) {
+        min = data.min;
+        max = data.max;
+        setDate('');
+        const [y, m, d] = toDate(max);
+        el('dateLimit').textContent = ui.latest + ' ' + d + ' ' + monthNames[m] + ' ' + y;
         setCountry('');
     }
 
-    return {setup, close, open};
+    return {localize, setup, close, open};
 }

@@ -299,18 +299,23 @@ dd { display: flex; align-items: center; font-weight: 600; overflow-wrap: anywhe
 #litTicks { stroke: #629bff; stroke-width: 2.4; clip-path: inset(0 50%); }
 #needle {
     position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+#needle::after {
+    content: "";
+    position: absolute;
     top: 50%;
     left: 50%;
     height: 1.62rem;
     width: .68rem;
     border-radius: .18rem;
     transform: translate(-50%,-50%);
-    pointer-events: none;
     background: var(--white);
     box-shadow: 0 0 0 2px #101217, 0 2px 5px #0008;
     transition: height .2s var(--ease), box-shadow .22s;
 }
-#rotation.turning #needle, .dial:hover #needle { height: 1.96rem; box-shadow: 0 0 0 2px #152853, 0 0 .75rem #3476ff99; }
+#rotation.turning #needle::after, .dial:hover #needle::after { height: 1.96rem; box-shadow: 0 0 0 2px #152853, 0 0 .75rem #3476ff99; }
 #angle { appearance: none; background: transparent; position: absolute; inset: 0 -.34rem; height: 100%; width: calc(100% + .68rem); cursor: grab; }
 #angle:active { cursor: grabbing; }
 #angle::-webkit-slider-thumb { appearance: none; width: .68rem; height: 1.62rem; background: transparent; }

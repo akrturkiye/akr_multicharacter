@@ -18,6 +18,10 @@ In QBox 1.24.1, switching off the built-in character menu leaves two sets of ser
 
 Both guards depend on `characters.useExternalCharacters`. Setting it to `false` and restarting the server restores the built-in registrations. Keep the server exports available to AKR.
 
+## Upgrading from V1.2
+
+Back up your custom settings, then install the complete V1.3 packages for both resources. Keep each resource’s Lua and web files together. The interface messages changed in this version. Restore your custom settings and restart the server. The existing QBox guards and database schema stay the same.
+
 ## Installation
 
 ### 1. Dependencies and layout
@@ -132,7 +136,7 @@ lua "resources/[AKR]/akr_multicharacter/tests/client.lua" tr
 ```
 
 - [check_core.lua](tests/check_core.lua) looks for the documented settings, both guards and the deletion export. Pass a custom `qbx_core` directory as the first argument if needed. Inspect any `REVIEW` lines manually. This text check cannot verify runtime event registrations.
-- The other tests use the layout above, QBox configuration and both AKR resources. [bridge.lua](tests/bridge.lua) simulates FiveM calls. No database connection is needed. The server test deliberately triggers a database error to verify lock cleanup.
+- The other tests use the layout above, QBox configuration and both AKR resources. [bridge.lua](tests/bridge.lua) simulates FiveM calls. No database connection is needed. The tests cover interrupted logins, stale map actions, property access, preview reuse and starter items. The server test deliberately triggers a database error to verify lock cleanup.
 
 ### FiveM checklist
 

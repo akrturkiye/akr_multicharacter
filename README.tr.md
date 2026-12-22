@@ -18,6 +18,10 @@ QBox 1.24.1'de yerleşik karakter menüsünü kapatmak, istemcilerin sunucuda ka
 
 İki koruma da `characters.useExternalCharacters` ayarına bağlıdır. Değeri `false` yapıp sunucuyu yeniden başlattığınızda QBox yerleşik işlemleri tekrar kaydeder. AKR'nin kullandığı sunucu export'larını koruyun.
 
+## V1.2’den güncelleme
+
+Özel ayarlarınızı yedekleyin ve iki kaynağın da V1.3 paketlerini eksiksiz kurun. Arayüz mesajları değiştiği için aynı kaynağın Lua ve web dosyalarını birlikte güncelleyin. Özel ayarlarınızı geri yükleyip sunucuyu yeniden başlatın. Mevcut QBox korumaları ve veritabanı yapısı aynı kalır.
+
 ## Kurulum
 
 ### 1. Bağımlılıklar ve dizinler
@@ -132,7 +136,7 @@ lua "resources/[AKR]/akr_multicharacter/tests/client.lua" tr
 ```
 
 - [check_core.lua](tests/check_core.lua) yukarıdaki ayarları, iki korumayı ve silme export'unu dosyalarda arar. Farklı bir dizin için ilk argüman olarak `qbx_core` yolunu verin. `REVIEW` çıkan satırları elle inceleyin. Bu metin kontrolü çalışan sunucudaki olayları denetlemez.
-- Diğer iki test örnekteki klasör yapısını, QBox ayarlarını ve her iki AKR kaynağını kullanır. [bridge.lua](tests/bridge.lua) FiveM çağrılarını taklit eder. Veritabanı bağlantısı gerekmez. Sunucu testi kilidin serbest kaldığını doğrulamak için kasıtlı bir veritabanı hatası üretir.
+- Diğer iki test örnekteki klasör yapısını, QBox ayarlarını ve her iki AKR kaynağını kullanır. [bridge.lua](tests/bridge.lua) FiveM çağrılarını taklit eder. Veritabanı bağlantısı gerekmez. Testler yarıda kalan girişleri, eski harita işlemlerini, mülk erişimini, önizlemenin yeniden kullanımını ve başlangıç eşyalarını kapsar. Sunucu testi kilidin serbest kaldığını doğrulamak için kasıtlı bir veritabanı hatası üretir.
 
 ### FiveM kontrol listesi
 

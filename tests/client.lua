@@ -16,14 +16,14 @@ local focused, tutorial, visible, frozen, cam, ped, last, current
 local calls, now = 0, 0
 local invoking, mapMessage, mapFocused, denied, mapFailure
 local mapEvents, mapNui = {}, {}
+local mapThread, aspectCalls = nil, 0
 local function noop() end
 for name in ([[
     SetModelAsNoLongerNeeded SetEntityCoordsNoOffset SetEntityInvincible SetEntityCollision
-    SetBlockingOfNonTemporaryEvents SetPedDefaultComponentVariation SetEntityHeading
+    SetBlockingOfNonTemporaryEvents SetPedDefaultComponentVariation
     SetPedHeadBlendData HideHudAndRadarThisFrame DisableAllControlActions DrawLightWithRange
     RequestCollisionAtCoord DisplayRadar SetCamCoord PointCamAtCoord SetCamFov RenderScriptCams
     DoScreenFadeOut DoScreenFadeIn SetPlayerModel ShutdownLoadingScreen ShutdownLoadingScreenNui
-    GetInvokingResource
     BeginScaleformMovieMethod ScaleformMovieMethodAddParamInt ScaleformMovieMethodAddParamFloat
     EndScaleformMovieMethod SetScaleformMovieAsNoLongerNeeded SetEntityCoords
 ]]):gmatch('%S+') do _G[name] = noop end
@@ -35,7 +35,11 @@ function Wait(n)
     if n == 0 and coroutine.isyieldable() then coroutine.yield() end
 end
 function GetFrameTime() return 1 / 60 end
-function GetAspectRatio() return 1.6 end
+function GetAspectRatio() aspectCalls = aspectCalls + 1 return 1.6 end
+function DrawRect() end
+function DrawScaleformMovie(_, _, _, width, height)
+    assert(width > 0 and height > 0)
+end
 function GetGameTimer() return now end
 function NetworkIsSessionStarted() return true end
 function NetworkIsInTutorialSession() return tutorial end
@@ -107,6 +111,7 @@ lib = {requestModel = noop, requestScaleformMovie = function() if mapFailure the
 end}}
 local function call(name, data)
     local result
+    if name == 'map' and data and not data.session then data.session = mapMessage.session end
     local handler = name == 'map' and mapNui[name] or nui[name]
     handler(data or {}, function(value) result = value end)
     return result
@@ -120,7 +125,7 @@ dofile(root .. 'tests/bridge.lua')('client', {
         mapMessage = data
     end,
     SetNuiFocus = function(value) mapFocused = value end,
-    CreateThread = function(fn) assert(type(fn) == 'function') end,
+    CreateThread = function(fn) mapThread = coroutine.wrap(fn) end,
     TriggerEvent = function(name, ...)
         if events[name] then
             invoking = 'akr_spawn'
@@ -137,6 +142,7 @@ assert(focused and not visible and frozen and cam and tutorial)
 assert(call('ready') and last.type == 'open')
 local expectedLocale = (configuredLocale or ''):lower() == 'tr' and 'tr' or 'en'
 assert(menuLanguage.locale == expectedLocale and last.ui == nil)
+assert(type(menuLanguage.countries) == 'table' and last.countries == nil)
 assert(menuLanguage.ui.create == (expectedLocale == 'tr' and 'Yeni karakter' or 'New character'))
 assert(call('preview', {gender=0}) and previewVisible and not visible and previewModel == 102)
 local first = ped
@@ -155,7 +161,11 @@ assert((heading - initial) % 360 < 30 and (heading - initial) % 360 > 0)
 for i = 1, 30 do frame() end
 assert(heading == initial % 360)
 assert(call('preview', {id = 'A'}) and ped)
-assert(call('preview', {id = 'A'}) and calls == 1)
+local firstSavedPed = ped
+assert(call('preview', {id = 'A'}) and calls == 1 and firstSavedPed == ped)
+assert(not call('preview', {gender = 2}))
+assert(not call('preview', 'invalid') and not call('rotate', 'invalid'))
+assert(call('action', 'invalid').error == 'invalid')
 assert(not call('preview', {id = 'B'}))
 assert(call('rotate', {angle=45}))
 assert(call('action', {action = 'play', id = 'B'}).error == 'invalid')
@@ -168,10 +178,21 @@ mapNui.ready({}, function(ok) assert(ok) end)
 assert(mapLanguage.locale == expectedLocale and mapMessage.type == 'open' and mapMessage.ui == nil)
 assert(mapLanguage.ui.title == (expectedLocale == 'tr' and 'Doğma yeri' or 'Spawn location'))
 assert(not focused and mapFocused and last.type == 'close')
+local firstSession = mapMessage.session
+local initialAspectCalls = aspectCalls
+for i = 1, 60 do mapThread() end
+assert(aspectCalls - initialAspectCalls == 2)
+assert(type(firstSession) == 'number')
+assert(not call('map',{index=1.5}) and not call('map',{index='1'}))
 assert(call('map',{index=2}) and not call('map',{index=3}))
+mapNui.ready({}, function(ok) assert(ok) end)
+assert(mapMessage.index == 2)
 assert(call('map',{back=true}) and focused and not mapFocused and not outgoing[1] and last.selectedId == 'A')
 assert(last.angle == 45)
 assert(call('action', {action='locations',id='A'}).ok)
+assert(mapMessage.session ~= firstSession and mapMessage.index == 1)
+assert(not call('map', {session=firstSession,confirm=true,index=2}))
+assert(not call('map', {session=firstSession,back=true}) and mapFocused)
 assert(not call('map', {confirm=true,index=3}))
 denied = true
 assert(call('map',{confirm=true,index=2}) and last.error == 'destination' and focused and not mapFocused)

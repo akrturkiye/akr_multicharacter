@@ -8,6 +8,7 @@ local location = settings.locations[config.location].pedCoords
 local countries = settings.limitNationalities and require '@qbx_core.data.nationalities' or {}
 local active, busy = false, false
 local camera, preview, lastMessage
+local previewKey
 local characters, skins = {}, {}
 local revision, rotation, targetRotation = 0, 0.0, 0.0
 local male, female = joaat('mp_m_freemode_01'), joaat('mp_f_freemode_01')
@@ -19,7 +20,7 @@ end
 
 RegisterNUICallback('ready', function(_, cb)
     -- Send the dictionary once per NUI load, before replaying any pending screen.
-    SendNUIMessage({type = 'locale', locale = language.code, ui = language.ui, brand = config.brand})
+    SendNUIMessage({type = 'locale', locale = language.code, ui = language.ui, brand = config.brand, countries = countries})
     cb(true)
     if active and lastMessage and not choosing then SendNUIMessage(lastMessage) end
 end)
@@ -32,26 +33,35 @@ end
 
 local function removePreview()
     if preview and DoesEntityExist(preview) then DeleteEntity(preview) end
-    preview = nil
+    preview, previewKey = nil, nil
 end
 
 local function skinFor(id)
     if not id then return end
     if skins[id] ~= nil then return skins[id] end
+    local cache = skins
     local response = request('preview', {id = id})
-    if not response.ok or not active or not characters[id] then return end
-    local ok, skin = pcall(json.decode, response.skin or '')
-    skins[id] = ok and type(skin) == 'table' and skin or false
+    if not response.ok or cache ~= skins or not characters[id] then return end
+    local skin = response.skin
+    if type(skin) == 'string' then
+        local ok, decoded = pcall(json.decode, skin)
+        skin = ok and decoded
+    end
+    skins[id] = type(skin) == 'table' and skin or false
     return skins[id]
 end
 
 local function showPreview(id, gender)
     revision = revision + 1
     local ticket = revision
-    if id then Wait(180) end -- Collapse rapid keyboard selection into a single skin request.
+    -- Character ids are strings and new-character gender values are numbers.
+    local key = id or gender
+    if previewKey == key and preview and DoesEntityExist(preview) then return true end
+    if id and skins[id] == nil then Wait(180) end
     if revision ~= ticket then return end
     local skin = skinFor(id)
     if revision ~= ticket then return end
+    if id and skin == nil then return false end
     local fallback = gender == 1 and female or male
     local model = skin and skin.model or fallback
     if type(model) == 'string' then model = joaat(model) end
@@ -97,26 +107,33 @@ local function showPreview(id, gender)
     SetEntityVisible(ped, true, false)
     if skin then
         local ok, err = pcall(function() exports['illenium-appearance']:setPedAppearance(ped, skin) end)
-        if not ok then print('[akr_multicharacter] ' .. language.log.preview .. ' / ' .. tostring(err)) end
+        if not ok then
+            print('[akr_multicharacter] ' .. language.log.preview .. ' / ' .. tostring(err))
+            return false
+        end
     end
+    if revision ~= ticket then return false end
+    previewKey = key
     return true
 end
 
 RegisterNUICallback('preview', function(data, cb)
+    if type(data) ~= 'table' or not active or busy or choosing then return cb(false) end
     local entry = characters[data.id]
-    if not active or busy or choosing or (data.id and not entry) then return cb(false) end
+    if data.id ~= nil and not entry then return cb(false) end
+    if not entry and data.gender ~= 0 and data.gender ~= 1 then return cb(false) end
     local ok, shown = pcall(showPreview, data.id, entry and entry.gender or data.gender)
     if not ok then print('[akr_multicharacter] ' .. language.log.preview .. ' / ' .. tostring(shown)) end
     cb(ok and shown == true)
 end)
 
 RegisterNUICallback('rotate', function(data, cb)
-    local angle = data.angle
+    local angle = type(data) == 'table' and data.angle
     if not active or choosing or type(angle) ~= 'number' or not (angle >= -180 and angle <= 180) then
         return cb(false)
     end
     targetRotation = angle
-    if data.instant or not preview then
+    if data.instant == true or not preview then
         rotation = angle
         if preview then SetEntityHeading(preview, (location.w + rotation) % 360.0) end
     end
@@ -136,7 +153,8 @@ local function scene()
     SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
     DisplayRadar(false)
 
-    camera = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+    local sceneCamera = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+    camera = sceneCamera
     SetCamCoord(camera, x, y, pos.z + 0.42)
     -- Frame the ped above the dial at 65.5% of the viewport (69% on narrow screens).
     local aspect = GetAspectRatio(false)
@@ -146,7 +164,7 @@ local function scene()
     SetCamFov(camera, config.cameraFov)
     RenderScriptCams(true, false, 0, true, true)
     CreateThread(function()
-        while active do
+        while camera == sceneCamera and active do
             HideHudAndRadarThisFrame()
             DisableAllControlActions(0)
             if not choosing then
@@ -198,7 +216,6 @@ local function refresh(response)
     for _, entry in ipairs(response.characters) do characters[entry.id] = entry end
     response.type = 'open'
     response.angle = targetRotation
-    response.countries = countries
     send(response)
 end
 
@@ -239,7 +256,7 @@ AddEventHandler('akr_spawn:client:selected', function(key)
 end)
 
 RegisterNUICallback('action', function(data, cb)
-    local action = data.action
+    local action = type(data) == 'table' and data.action
     if not active or busy or choosing then return cb({ error = 'busy' }) end
     if action == 'retry' then
         busy = true
@@ -256,6 +273,7 @@ RegisterNUICallback('action', function(data, cb)
     end
     busy = true
     local response = request(action, data)
+    if not active then return cb({error = 'invalid'}) end
     if not response.ok then
         busy = false
         return cb(response)

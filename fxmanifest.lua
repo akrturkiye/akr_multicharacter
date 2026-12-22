@@ -4,7 +4,7 @@ game 'gta5'
 name 'akr_multicharacter'
 author 'akrturkiye'
 description 'Kartal Studio V | QBox karakter seçimi'
-version '1.2.0'
+version '1.3.0'
 
 shared_script '@ox_lib/init.lua'
 server_scripts { '@oxmysql/lib/MySQL.lua', 'server/main.lua' }

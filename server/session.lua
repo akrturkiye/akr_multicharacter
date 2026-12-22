@@ -12,20 +12,32 @@ end
 
 local function login(src, id, payload, destination)
     local state = Player(src).state
-    pending[src] = {previous = state.inApartment, outside = destination and not destination.propertyId}
+    local session = {previous = state.inApartment, outside = destination and not destination.propertyId}
+    pending[src] = session
     state:set('inApartment', true, false)
     local ok, result = pcall(function() return exports.qbx_core:Login(src, id, payload) end)
-    if not ok or not result then release(src) end
-    if not ok then error(result) end
-    return result
+    -- Login can yield. A disconnect or unload may have invalidated this source.
+    if pending[src] ~= session then return false end
+    if not ok then
+        release(src)
+        error(result)
+    end
+    local player = result and exports.qbx_core:GetPlayer(src)
+    local citizenId = player and player.PlayerData.citizenid
+    if not citizenId or (id and citizenId ~= id) then
+        release(src)
+        return false
+    end
+    session.id = citizenId
+    return citizenId
 end
 
 RegisterNetEvent('QBCore:Server:OnPlayerLoaded', function()
     local src = source
     local session = pending[src]
-    if not session then return end
+    if not session or not session.id then return end
     local player = exports.qbx_core:GetPlayer(src)
-    if not player then return end
+    if not player or player.PlayerData.citizenid ~= session.id then return end
     release(src)
     if session.outside and player.PlayerData.metadata.currentPropertyId then
         exports.qbx_core:SetMetadata(src, 'currentPropertyId', nil)

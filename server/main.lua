@@ -2,8 +2,8 @@ local core = exports.qbx_core
 local settings = require '@qbx_core.config.client'.characters
 local limits = require '@qbx_core.config.server'.characters
 local starterItems = require '@qbx_core.config.shared'.starterItems
-local identity = require 'server.identity'
 if not settings.useExternalCharacters then return end
+local identity = require 'server.identity'
 local log = require 'language'.log
 local login = require 'server.session'
 local spawn = exports.akr_spawn
@@ -67,17 +67,23 @@ local function preview(ctx, id)
     return { ok = true, skin = row and row.skin }
 end
 
+local function currentCharacter(ctx, id)
+    if not connected(ctx) then return false end
+    local player = core:GetPlayer(ctx.src)
+    return player and player.PlayerData.citizenid == id
+end
+
 local function giveItems(ctx, id)
     local inventory = exports.ox_inventory
     local deadline = GetGameTimer() + 15000
-    while connected(ctx) do
+    while currentCharacter(ctx, id) do
         local inv = inventory:GetInventory(ctx.src)
         if inv and inv.owner == id then
             for i = 1, #starterItems do
                 local item = starterItems[i]
                 local metadata = item.metadata
                 if type(metadata) == 'function' then metadata = metadata(ctx.src) end
-                if not connected(ctx) then return end
+                if not currentCharacter(ctx, id) then return end
                 local success, reason = inventory:AddItem(ctx.src, item.name, item.amount, metadata)
                 if not success then
                     print(('[akr_multicharacter] %s / %s / %s (%s)'):format(id, log.giveItem, item.name, reason))
@@ -108,12 +114,11 @@ local function create(ctx, data)
     while occupied[cid] do cid = cid + 1 end
     info.cid = cid
     if not connected(ctx) or core:GetPlayer(ctx.src) then return failure('active') end
-    if not login(ctx.src, nil, {charinfo = info}) then return failure('login') end
-    local player = core:GetPlayer(ctx.src)
-    if not player then return failure('login') end
-    local id = player.PlayerData.citizenid
+    local id = login(ctx.src, nil, {charinfo = info})
+    if not id then return failure('login') end
     local ok, err = pcall(giveItems, ctx, id)
     if not ok then print(('[akr_multicharacter] %s / %s / %s'):format(id, log.starterItems, err)) end
+    if not currentCharacter(ctx, id) then return failure('login') end
     return { ok = true, created = true }
 end
 
@@ -130,6 +135,11 @@ end)
 
 local function deleteCharacter(ctx, id, confirmation)
     if not settings.enableDeleteButton then return failure('disabled') end
+    -- Match the form limit even for existing names containing multibyte characters.
+    if type(confirmation) ~= 'string' or #confirmation == 0 or #confirmation > 101 * 4
+        or (utf8.len(confirmation) or math.huge) > 101 then
+        return failure('confirm')
+    end
     local row = MySQL.single.await([[
         SELECT citizenid, charinfo FROM players WHERE citizenid = ? AND license IN (?, ?)
     ]], {id, ctx.a, ctx.b})
@@ -167,10 +177,11 @@ local function handle(ctx, action, data)
     end
     if action == 'create' then return create(ctx, data) end
     local id = type(data) == 'table' and data.id
-    if type(id) ~= 'string' or #id < 1 or #id > 50 then return failure('invalid') end
+    if type(id) ~= 'string' or #id < 1 or #id > 50 or not utf8.len(id) then return failure('invalid') end
     if action == 'preview' then return preview(ctx, id) end
     if action == 'delete' then return deleteCharacter(ctx, id, data.confirmation) end
     if action == 'locations' then return spawn:GetLocations(ctx.src, id) end
+    if type(data.key) ~= 'string' or #data.key > 40 then return failure('destination') end
     local result = spawn:ResolveDestination(ctx.src, id, data.key)
     if not result.ok then return result end
     if not connected(ctx) or core:GetPlayer(ctx.src) or core:GetPlayerByCitizenId(id) or deletions[id] then
@@ -182,11 +193,11 @@ end
 
 local cooldown = { list = 800, preview = 160, locations = 500, play = 1000, create = 2000, delete = 2000 }
 lib.callback.register('akr_multicharacter:request', function(src, action, data)
-    if not cooldown[action] then return failure('invalid') end
+    if type(action) ~= 'string' or not cooldown[action] then return failure('invalid') end
     local now = GetGameTimer()
     local session = requests[src] or {}
     requests[src] = session
-    if session[action] and now - session[action] < cooldown[action] then return failure('slow') end
+    if session[action] and now >= session[action] and now - session[action] < cooldown[action] then return failure('slow') end
     session[action] = now
     local ctx = account(src)
     if not ctx then return failure('license') end
@@ -194,11 +205,12 @@ lib.callback.register('akr_multicharacter:request', function(src, action, data)
 
     -- Serialize mutations across both license aliases, including database yields.
     local writing = action == 'play' or action == 'create' or action == 'delete'
-    if locks[ctx.a] or locks[ctx.b] or session[action .. 'Busy'] then return failure('busy') end
+    local busyKey = action .. 'Busy'
+    if locks[ctx.a] or locks[ctx.b] or session[busyKey] then return failure('busy') end
     if writing then locks[ctx.a], locks[ctx.b] = true, true end
-    session[action .. 'Busy'] = true
+    session[busyKey] = true
     local ok, result = pcall(handle, ctx, action, data)
-    session[action .. 'Busy'] = nil
+    session[busyKey] = nil
     if writing then locks[ctx.a], locks[ctx.b] = nil, nil end
     if not ok then
         print(('[akr_multicharacter] %s / %s / %s'):format(src, action, result))

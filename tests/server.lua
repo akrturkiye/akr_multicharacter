@@ -46,6 +46,7 @@ assert(not validate(nil))
 local core, inventory = {}, {}
 local request, dropped, online, nested, failQuery
 local now, items, deletes = 0, 0, 0
+local houseQueries, playerQueries, onLogin = 0, 0, nil
 local rows = {{cid = 1}, {cid = 3}}
 local owner = { citizenid = 'OWN', charinfo = data, money = {cash = 10}, job = {label = 'Test'}, position = {x=1,y=2,z=3} }
 local property = {id = 7, owner = 'OWN', property_name = 'Home', coords = {x=40,y=42,z=8}}
@@ -95,6 +96,7 @@ function core:Login(_, id, payload)
         assert(id == 'OWN')
     end
     online = {PlayerData = { citizenid = id or 'NEW', metadata={currentPropertyId=owner.lastProperty} }}
+    if onLogin then onLogin() end
     return true
 end
 function core:SetMetadata(_, key, value) online.PlayerData.metadata[key] = value end
@@ -107,7 +109,14 @@ function inventory:AddItem() items = items + 1 return true end
 MySQL = {
     query = {await = function(sql, args)
         if sql:find('FROM properties') then
-            assert(args[1] == 'OWN' and args[3] == 'OWN')
+            houseQueries = houseQueries + 1
+            if sql:find('WHERE id = ?', 1, true) then
+                assert(args[2] == 'OWN' and args[4] == 'OWN')
+                if args[1] ~= property.id then return {} end
+                if property.owner ~= args[2] and args[3] ~= property.id then return {} end
+            else
+                assert(args[1] == 'OWN' and args[3] == 'OWN')
+            end
             return houses
         end
         assert(args[2] == 'license:test')
@@ -119,6 +128,7 @@ MySQL = {
         return {owner}
     end},
     single = {await = function(sql, args)
+        playerQueries = playerQueries + 1
         assert(args[3] == 'license:test' and sql:find('license IN', 1, true))
         if args[1] ~= 'OWN' then return end
         if sql:find('SELECT s.skin', 1, true) then return {skin = 'stored'} end
@@ -133,6 +143,16 @@ local function call(action, payload)
     now = now + 3000
     return request(1, action, payload)
 end
+assert(call('play', {id='OWN', key='point:999'}).error == 'destination')
+assert(call('play', {id='OWN', key='property:0'}).error == 'destination')
+assert(call('delete', {id='OWN', confirmation={}}).error == 'confirm')
+assert(call('delete', {id='OWN', confirmation=('x'):rep(405)}).error == 'confirm')
+assert(call('delete', {id='OWN', confirmation=('a'):rep(102)}).error == 'confirm')
+assert(call('play', {id='OWN', key='property:2147483648'}).error == 'destination')
+assert(call('play', {id='OWN', key={}}).error == 'destination')
+assert(call('delete', {id='OWN', confirmation='\255'}).error == 'confirm')
+assert(call('preview', {id='\255'}).error == 'invalid')
+assert(playerQueries == 0 and deletes == 0)
 assert(request(3, 'list').error == 'license')
 assert(request(2, 'list').limit == 5)
 local list = call('list')
@@ -151,6 +171,18 @@ settings.enableDeleteButton = true
 assert(call('delete', {id = 'OWN', confirmation = "İlker O'Connor"}).error == 'delete')
 complete = true
 assert(call('delete', {id = 'OWN', confirmation = "İlker O'Connor"}).deleted and deletes == 2)
+owner.noSkin = 0
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','point:1').ok)
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','last').ok)
+assert(houseQueries == 0)
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','property:7').destination.coords.x == 40)
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','property:8').error == 'destination')
+owner.lastProperty = 7
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','last').destination.propertyId == 7)
+houses = {}
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','last').error == 'destination')
+houses, owner.lastProperty = {property}, nil
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','default').error == 'destination')
 owner.noSkin = 1
 local locations = call('locations', {id='OWN'}).markers
 assert(locations[1].label == ((configuredLocale or ''):lower() == 'tr' and 'Son konum' or 'Last location'))
@@ -158,6 +190,11 @@ assert(locations[1].key == 'last' and locations[2].key == 'point:1' and location
 assert(not online and not state.inApartment)
 owner.lastProperty = 7
 assert(call('locations', {id='OWN'}).markers[1].x == 40)
+property.owner = 'OTHER'
+local guest = exports.akr_spawn:ResolveDestination(1,'OWN','last')
+assert(guest.destination.propertyId == 7 and not guest.resumeEditor)
+assert(exports.akr_spawn:ResolveDestination(1,'OWN','property:7').error == 'destination')
+property.owner = 'OWN'
 houses = {}
 assert(call('locations', {id='OWN'}).markers[1].key == 'point:1')
 assert(call('play', {id='OWN',key='last'}).error == 'destination')
@@ -165,7 +202,13 @@ assert(call('play', {id='OWN',key='property:7'}).error == 'destination')
 assert(call('play', {id='OWN',key='point:999'}).error == 'destination')
 assert(not online)
 houses = {property}
+onLogin = function()
+    source = 1
+    events['QBCore:Server:OnPlayerLoaded']()
+    assert(state.inApartment)
+end
 local result = call('play', {id = 'OWN', key='property:7', coords={x=9999}})
+onLogin = nil
 assert(result.resumeEditor and items == 0 and result.destination.coords.x == 40)
 source = 1
 events['QBCore:Server:OnPlayerLoaded']()
@@ -193,6 +236,22 @@ nested = function()
 end
 assert(call('create', data).error == 'license' and not online)
 nested = nil
+-- A disconnect during Login must not grant items to a reused source.
+onLogin = function()
+    source = 1
+    dropped()
+end
+assert(call('create', data).error == 'license' and items == 0)
+online, onLogin, state.inApartment = nil, nil, nil
+local starters = require('@qbx_core.config.shared').starterItems
+local metadata = starters[1].metadata
+starters[1].metadata = function()
+    online.PlayerData.citizenid = 'CHANGED'
+end
+assert(call('create', data).error == 'login' and items == 0)
+events['QBCore:Server:OnPlayerUnload'](1)
+starters[1].metadata = metadata
+online = nil
 assert(call('create', data).created and items == #require('@qbx_core.config.shared').starterItems)
 assert(state.inApartment)
 events['QBCore:Server:OnPlayerUnload'](1)
